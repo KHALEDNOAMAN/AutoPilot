@@ -1,151 +1,76 @@
 # AutoPilot
 
+![CI](https://github.com/KHALEDNOAMAN/AutoPilot/actions/workflows/ci.yml/badge.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
-[![Python Version](https://img.shields.io/badge/python-3.8%2B-blue.svg)]()
 
-An autonomous vehicle system combining computer vision, path planning, and PID control. Features real ESP32 firmware and an interactive 2D web simulator.
+An RC car controller for the ESP32, plus a browser simulator where the path planning and
+steering control run end to end.
 
-## Overview
+## What is in the repo
 
-AutoPilot is an autonomous vehicle system that combines computer vision, path planning, and control theory to enable self-driving capabilities. Built as both a real ESP32-based RC car controller and an interactive 2D simulator, it demonstrates the complete autonomous driving pipeline from raw camera input to motor actuation.
+### ESP32 firmware (`firmware/`, C++, PlatformIO)
 
-The project covers fundamental ADAS (Advanced Driver Assistance Systems) concepts that are used in production self-driving vehicles, scaled down to an educational platform.
+The firmware runs a fixed-rate loop with four modes:
 
----
+| Mode | What it does |
+| --- | --- |
+| `LINE_FOLLOW` | Reads a 5-sensor line array, computes the line's position as a weighted average, and steers in proportion to it. |
+| `OBSTACLE_AVOID` | Reads three ultrasonic sensors (front, left, right), filters each over its last 5 readings, and turns away from the closest obstacle. |
+| `AUTONOMOUS` | Steers toward the next waypoint with a PID heading controller and brakes when the front sensor sees an obstacle. Scaffold only: it has no odometry yet, and its planner draws a straight line instead of running A*. |
+| `MANUAL` | Coasts and waits for an external command. |
 
-## Key Features
+### Browser simulator (`simulator/`, TypeScript, React, Vite)
 
-- **Lane Detection:** Utilizes Canny edge detection and Hough transform.
-- **A\* Path Planning:** Computes optimal routes with dynamic obstacle avoidance.
-- **PID Steering Controller:** Smooth and continuous course correction.
-- **Camera Calibration Pipeline:** Distortion removal and perspective transformation.
-- **ESP32 Motor Control Firmware:** Embedded software for real-time actuation.
-- **Interactive 2D Simulator:** Playable web game to test algorithms.
-- **Real-Time Telemetry Dashboard:** Monitoring for sensor data and control outputs.
+This is where the planning works in full:
+
+- **A\* path planning** on a grid map, 8-connected, with walls as obstacles.
+- **PID steering** that follows the planned path.
+- **Car physics and simulated sensors**, so the same ideas can be tried without hardware.
 
 ## Architecture
 
-`	ext
-Camera â†’ Preprocessing â†’ Lane Detection â†’ Path Planning (A*) â†’ PID Steering â†’ Motor Control
-                                                 â†‘
-                                           Obstacle Map
-`
+```text
+Firmware:   line sensors ──► proportional steering ──┐
+            ultrasonic x3 ──► obstacle avoider ──────┼──► motor driver (speed, steering)
+            waypoint + heading ──► PID ──────────────┘
 
-## Tech Stack
+Simulator:  grid map ──► A* ──► waypoints ──► PID steering ──► car physics ──► sensors
+```
 
-| Component | Technology |
-| --- | --- |
-| **Computer Vision** | Python, OpenCV |
-| **Path Planning** | Python |
-| **Embedded System** | ESP32 (C/C++) |
-| **Simulator** | TypeScript, Canvas API |
+## Getting started
 
-## How It Works
+### Firmware
 
-1. **Lane Detection Pipeline:** The input camera feed is transformed to a bird's-eye view. Edge detection and Hough transforms identify lane boundaries.
-2. **Path Planning (A\*):** Given a global map and obstacles, the A* algorithm continuously calculates the optimal, collision-free trajectory.
-3. **PID Control:** The difference between the vehicle's current heading and the target path generates an error signal. The PID controller adjusts steering angle to minimize this error.
+```bash
+pip install platformio
+pio run -d firmware              # build
+pio run -d firmware -t upload    # flash an ESP32
+```
 
-## Getting Started
+### Simulator
 
-### Prerequisites
+```bash
+cd simulator
+npm install
+npm run dev      # opens on http://localhost:5173
+```
 
-- Python 3.8+
-- OpenCV
-- Node.js (for the simulator)
+## Project structure
 
-### Setup
-
-1. **Clone the repository:**
-   ``bash
-   git clone https://github.com/KHALEDNOAMAN/AutoPilot.git
-   cd AutoPilot
-   ``
-
-2. **Install Python dependencies:**
-   ``bash
-   pip install -r requirements.txt
-   ``
-
-3. **Run the Simulator:**
-   ``bash
-   cd simulator
-   npm install
-   npm run dev
-   ``
-
-## Project Structure
-
-`
+```text
 AutoPilot/
-â”œâ”€â”€ cv/                 # Computer vision and lane detection
-â”œâ”€â”€ planning/           # A* path planning implementation
-â”œâ”€â”€ control/            # PID controller
-â”œâ”€â”€ firmware/           # ESP32 C/C++ code
-â”œâ”€â”€ simulator/          # TypeScript/Canvas web simulator
-â”œâ”€â”€ tests/              # Unit and integration tests
-â””â”€â”€ README.md
-`
-
-## Lane Detection Pipeline
-
-The lane detection sequence consists of the following steps:
-1. **Camera Calibration:** Correcting lens distortion.
-2. **Perspective Warp:** Transforming the image to a top-down, bird's-eye view.
-3. **Color Filtering:** Isolating road markings.
-4. **Edge Detection:** Applying the Canny operator.
-5. **Line Extraction:** Using Hough transform to define lane boundaries.
+├── firmware/     ESP32 code: modes, sensors, motor driver, PID
+├── simulator/    TypeScript simulator: A*, PID, car physics, sensors
+└── docs/         wiring, PID tuning and design notes
+```
 
 ## Roadmap
 
-- [ ] Implement robust object detection (YOLO)
-- [ ] Add extended Kalman filter for sensor fusion
-- [ ] Migrate critical components to C++ for performance
-- [ ] Improve simulator physics
-
-
----
-
-## Screenshots & Demo
-
-### Lane Detection Pipeline
-```
-Input Frame          Edge Detection       Lane Lines Found
-┌──────────┐        ┌──────────┐        ┌──────────┐
-│  Road    │  ───►  │ ░░░░░░░░ │  ───►  │  / Road \ │
-│ ──────── │  Canny │ ░░    ░░ │ Hough  │ /────────\│
-│/        \│        │░░      ░░│        │/          \│
-└──────────┘        └──────────┘        └──────────┘
-```
-
-### 2D Simulator
-```
-┌───────────────────────────────────┐
-│  AutoPilot - 2D Simulator        │
-│  ┌─────────────────────────────┐ │
-│  │    ══════════════           │ │
-│  │   ║   🚗 ←car  ║           │ │
-│  │    ══════╗══════            │ │
-│  │          ║     ★ waypoint   │ │
-│  │    ══════╝══════            │ │
-│  │   ║  obstacles  ║          │ │
-│  └─────────────────────────────┘ │
-│  Speed: 2.3 m/s | Steering: 5°  │
-│  Mode: [Auto] [Manual] [Pause]   │
-└───────────────────────────────────┘
-```
-
-### Live Demo
-> Run the simulator: `npm install && npm run dev`
-> Open `http://localhost:3000`
-> Toggle between manual (arrow keys) and autonomous mode!
-
-
-## Contributing
-
-Contributions are welcome. Please open an issue first to discuss what you would like to change. 
+- [ ] Odometry (wheel encoders) so `AUTONOMOUS` mode knows where the car is
+- [ ] Port the simulator's A* to the firmware planner
+- [ ] PID instead of proportional steering in `LINE_FOLLOW`
+- [ ] Camera-based lane detection (`docs/lane_detection_pipeline.md` is the plan, not code yet)
 
 ## License
 
-This project is licensed under the MIT License.
+MIT

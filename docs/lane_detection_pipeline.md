@@ -1,5 +1,7 @@
 # Lane Detection Pipeline
 
+> Plan for a future camera mode. The repo has no camera or OpenCV code yet: the firmware follows lines with an IR sensor array.
+
 1. Camera capture (30fps)
 2. Undistort (calibration matrix)
 3. Perspective transform (bird eye)
